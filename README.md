@@ -29,8 +29,8 @@ You need the Windows cursor folder. Either:
 Then:
 
 ```bash
-git clone https://github.com/Muhammed-Rahif/windows-cursors.git
-cd windows-cursors
+git clone https://github.com/Muhammed-Rahif/Windows-Cursors.git
+cd Windows-Cursors
 python3 -m venv .venv
 .venv/bin/pip install win2xcur
 .venv/bin/python build.py --from "/path/to/Windows/Cursors"
