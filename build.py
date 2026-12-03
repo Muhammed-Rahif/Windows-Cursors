@@ -93,6 +93,27 @@ def shrink(cursor, factor):
     img.composite(small, round(hx - hx * factor), round(hy - hy * factor))
 
 
+def narrow_serifs(frames):
+    """Pull the I-beam's top and bottom bars in by 1px per 32px each side; the stem stays."""
+    for frame in frames:
+        for c in frame:
+            img, k = c.image, max(1, c.nominal // 32)
+            w, h = img.width, img.height
+            px = bytearray(img.export_pixels(channel_map="RGBA"))
+            mid = [x for x in range(w) if px[((c.hotspot[1]) * w + x) * 4 + 3]]
+            left, right = min(mid), max(mid)  # stem edges, read at the hotspot row
+            for y in range(h):
+                row = px[y * w * 4:(y + 1) * w * 4]
+                new = bytearray(row)
+                for x in range(left):
+                    new[x * 4:x * 4 + 4] = row[(x - k) * 4:(x - k) * 4 + 4] if x >= k else bytes(4)
+                for x in range(right + 1, w):
+                    new[x * 4:x * 4 + 4] = row[(x + k) * 4:(x + k) * 4 + 4] if x + k < w else bytes(4)
+                px[y * w * 4:(y + 1) * w * 4] = new
+            img.import_pixels(channel_map="RGBA", data=px)
+    return frames
+
+
 def write(name, frames):
     with open(os.path.join(OUT, "cursors", name), "wb") as f:
         f.write(to_x11(frames))
@@ -117,7 +138,8 @@ def main():
     os.makedirs(os.path.join(OUT, "cursors"))
 
     for src, names in NAMES.items():
-        write(src, load(glob.glob(os.path.join(src_dir, src + ".*"))[0]))
+        frames = load(glob.glob(os.path.join(src_dir, src + ".*"))[0])
+        write(src, narrow_serifs(frames) if src == "beam_r" else frames)
         link(src, names)
 
     for name, names in FLIPPED.items():
@@ -131,7 +153,7 @@ def main():
 
     # Windows' text cursor turned sideways.
     images = []
-    for b in load(os.path.join(src_dir, "beam_r.cur"))[0]:
+    for b in narrow_serifs(load(os.path.join(src_dir, "beam_r.cur")))[0]:
         img = b.image.clone()
         img.rotate(90)
         x, y = b.hotspot
